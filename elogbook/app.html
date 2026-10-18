@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Güverte Jurnali | Smart Deck e-Logbook</title>
+
+    <!-- Bootstrap 5 + icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <!-- Our own files -->
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/translations.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/auth.js"></script>
+    <!-- Not logged in? Go to the login page before anything is drawn -->
+    <script>requireLogin();</script>
+</head>
+<body>
+
+    <!-- Top bar -->
+    <header class="topbar">
+        <div class="inner">
+            <a class="brand" href="app.html">
+                <span class="brand-icon"><i class="bi bi-compass"></i></span>
+                <span data-i18n="appTitle">Akıllı Güverte Jurnali (Smart e-Logbook)</span>
+            </a>
+
+            <div class="topbar-right">
+                <!-- Sync status -->
+                <div class="sync-pill">
+                    <span id="connectionDot" class="status-dot dot-local"></span>
+                    <span id="connectionText" data-i18n="offlineMode">Yerel Mod (Local DB)</span>
+                    <span id="syncCounter" class="chip chip-warn"></span>
+                    <button type="button" class="btn btn-soft btn-xs" onclick="simulateSync()">
+                        <i class="bi bi-cloud-arrow-up"></i> <span data-i18n="syncBtn">Supabase Sync</span>
+                    </button>
+                </div>
+
+                <!-- Logged-in user + logout -->
+                <div class="user-box">
+                    <i class="bi bi-person-check-fill"></i>
+                    <div>
+                        <span class="label" data-i18n="loggedUserLabel">Aktif Kullanıcı:</span>
+                        <span id="navUserName" class="name"></span>
+                    </div>
+                    <button type="button" class="btn btn-soft-danger btn-xs ms-1" onclick="logoutUser()">
+                        <i class="bi bi-box-arrow-right"></i> <span data-i18n="logoutBtn">Çıkış</span>
+                    </button>
+                </div>
+
+                <div id="navTools" class="d-flex align-items-center gap-2"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="page">
+
+        <!-- Banner for the read-only office role -->
+        <div id="officeAlert" class="notice d-none">
+            <i class="bi bi-building-lock"></i>
+            <span>
+                <strong data-i18n="officeModeTitle">Merkez Ofis Görüntüleme Modu (Shore Office Read-Only):</strong>
+                <span class="muted" data-i18n="officeModeDesc">Gemi kayıtlarını yalnızca inceleyebilirsiniz. Değişiklik veya yeni kayıt yapılamaz.</span>
+            </span>
+            <span class="chip chip-accent">Supabase Cloud Synced</span>
+        </div>
+
+        <!-- Ship and voyage info (Dynamic + Editable) -->
+        <section class="card-soft p-3 p-md-4 mb-4">
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="label" data-i18n="shipNameLabel">Geminin Adı / Ship Name</span>
+                    <span class="value" id="dispShipName">M/V ANADOLU YILDIZI</span>
+                </div>
+                <div class="info-item">
+                    <span class="label" data-i18n="voyageNoLabel">Sefer No / Voyage No</span>
+                    <span class="value" id="dispVoyageNo">VOY-2026-14B</span>
+                </div>
+                <div class="info-item wide">
+                    <span class="label" data-i18n="routeLabel">Kalkış - Varış / From - To</span>
+                    <span class="value">
+                        <span id="dispFromPort">İSTANBUL (TRIST)</span>
+                        <i class="bi bi-arrow-right"></i>
+                        <span id="dispToPort">ROTTERDAM (NLRTM)</span>
+                    </span>
+                </div>
+                <div class="info-item">
+                    <span class="label" data-i18n="dateLabel">Tarih / Date</span>
+                    <span class="value" id="dispVoyageDate">16.10.2026</span>
+                </div>
+                <div class="info-item text-lg-end d-flex flex-wrap gap-2 justify-content-lg-end align-items-center">
+                    <span class="chip chip-ok"><i class="bi bi-cpu"></i> <span data-i18n="sensorConnected">NMEA 0183 / Signal K Aktif</span></span>
+                    <button type="button" id="editVoyageBtn" class="btn btn-soft btn-xs" onclick="openVoyageModal()">
+                        <i class="bi bi-sliders"></i> <span data-i18n="editVoyageBtn">Sefer Bilgilerini Düzenle</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <div class="row g-4">
+
+            <!-- Left: hourly entry form -->
+            <div class="col-xxl-4" id="entryColumn">
+                <section class="card-soft p-3 p-md-4 h-100">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h2 class="section-title"><i class="bi bi-clock-history"></i> <span data-i18n="formTitle">Saatlik Jurnal Kaydı</span></h2>
+                        <button type="button" class="btn btn-soft-ok btn-sm" onclick="autoFillSensors()">
+                            <i class="bi bi-magic"></i> <span data-i18n="autoFillBtn">Sensörlerden Otomatik Çek</span>
+                        </button>
+                    </div>
+
+                    <form id="logForm" onsubmit="saveLogEntry(event)">
+
+                        <!-- Sensor values -->
+                        <div class="panel mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <span class="panel-title" data-i18n="sensorSectionTitle">Seyir ve Hava Verileri (Sensörlerden Otomatik):</span>
+                                <span class="chip chip-ok"><i class="bi bi-cpu"></i> Auto-Sensor API</span>
+                            </div>
+
+                            <div class="row g-2">
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="logTime" data-i18n="lblTime">Saat (Time)</label>
+                                    <input type="time" id="logTime" class="form-control" required>
+                                </div>
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="courseTrue" data-i18n="lblTrueCourse">Hakiki Rota (True)</label>
+                                    <input type="text" id="courseTrue" class="form-control" placeholder="Deg °" required>
+                                </div>
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="courseGyro" data-i18n="lblGyro">Cayro (Gyro)</label>
+                                    <input type="text" id="courseGyro" class="form-control" placeholder="Deg °" required>
+                                </div>
+
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="shipSpeed" data-i18n="lblSpeed">Parakete (Speed)</label>
+                                    <input type="text" id="shipSpeed" class="form-control" placeholder="Knots" required>
+                                </div>
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="engineRpm" data-i18n="lblRpm">Devir/Dk (RPM)</label>
+                                    <input type="number" id="engineRpm" class="form-control" placeholder="RPM" required>
+                                </div>
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="barometer" data-i18n="lblBaro">Basınç (Barometer)</label>
+                                    <input type="text" id="barometer" class="form-control" placeholder="hPa" required>
+                                </div>
+
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="windInfo" data-i18n="lblWind">Rüzgar (Wind Dir/F)</label>
+                                    <input type="text" id="windInfo" class="form-control" placeholder="NW / 4" required>
+                                </div>
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="seaState" data-i18n="lblSea">Deniz Hali (Sea)</label>
+                                    <input type="text" id="seaState" class="form-control" placeholder="Douglas 0-9" required>
+                                </div>
+                                <div class="col-6 col-sm-4">
+                                    <label class="form-label" for="airTemp" data-i18n="lblTemp">Sıcaklık (Temp)</label>
+                                    <input type="text" id="airTemp" class="form-control" placeholder="°C" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="panel-title" data-i18n="narrativeSectionTitle">Olaylar ve Jurnal Notları:</span>
+                            <span class="chip chip-accent" id="activeSignerBadge"></span>
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+                            <small class="muted me-1" data-i18n="quickTemplates">Hızlı Şablonlar:</small>
+                            <button type="button" class="btn btn-soft btn-xs" onclick="insertTemplate('routine')" data-i18n="tplRoutine">Rutin Seyir</button>
+                            <button type="button" class="btn btn-soft btn-xs" onclick="insertTemplate('traffic')" data-i18n="tplTraffic">Rota Değişimi</button>
+                            <button type="button" class="btn btn-soft btn-xs" onclick="insertTemplate('handover')" data-i18n="tplHandover">Vardiya Teslimi</button>
+                        </div>
+
+                        <textarea id="remarks" class="form-control mb-3" rows="3" data-i18n-placeholder="remarksPlaceholder" required></textarea>
+
+                        <button type="submit" class="btn btn-accent w-100 py-2">
+                            <i class="bi bi-shield-lock-fill"></i> <span data-i18n="submitBtn">Kaydı Onayla ve Dijital İmzala</span>
+                        </button>
+                    </form>
+                </section>
+            </div>
+
+            <!-- Right: the official log table -->
+            <div class="col-xxl-8" id="tableColumn">
+                <section class="card-soft p-3 p-md-4 h-100">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h2 class="section-title"><i class="bi bi-journal-text"></i> <span data-i18n="tableTitle">Onaylanmış Güverte Jurnali</span></h2>
+                        <span class="small muted"><i class="bi bi-check2-square"></i> <span data-i18n="masterVerifyHint">Kaptan onaylı satırlar kilitlenir ve değiştirilemez</span></span>
+                    </div>
+
+                    <div class="table-responsive mb-4">
+                        <table class="log-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="thTime">Saat</th>
+                                    <th data-i18n="thCourse">Rota (T/G)</th>
+                                    <th data-i18n="thSpeed">Parakete/RPM</th>
+                                    <th data-i18n="thWind">Rüzgar/Deniz</th>
+                                    <th data-i18n="thBaro">Basınç/Hava</th>
+                                    <th class="text-start" data-i18n="thNarrative">Olaylar & Düzeltmeler</th>
+                                    <th data-i18n="thSign">İmza & Kaptan Onayı</th>
+                                </tr>
+                            </thead>
+                            <!-- Rows are drawn by app.js -->
+                            <tbody id="logTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Night orders and manual/editable tank soundings -->
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="panel h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="panel-title text-warn">
+                                        <i class="bi bi-exclamation-triangle-fill"></i> <span data-i18n="nightOrdersTitle">Kaptanın Gece Emirleri</span>
+                                    </span>
+                                    <button type="button" id="editNightOrderBtn" class="btn btn-soft-warn btn-xs d-none" onclick="editNightOrders()">
+                                        <i class="bi bi-pencil"></i> <span data-i18n="editOrderBtn">Emir Yaz</span>
+                                    </button>
+                                </div>
+                                <p class="small mb-0" id="nightOrdersText"></p>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="panel h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <span class="panel-title">
+                                        <i class="bi bi-droplet-half text-info"></i> <span data-i18n="tankSoundingsTitle">Tank İskandilleri Özeti</span>
+                                    </span>
+                                    <button type="button" id="editTanksBtn" class="btn btn-soft btn-xs" onclick="openTankModal()">
+                                        <i class="bi bi-sliders2"></i> <span data-i18n="editTanksBtn">İskandil Gir</span>
+                                    </button>
+                                </div>
+                                <div class="row g-3 small">
+                                    <div class="col-6">
+                                        <div class="d-flex justify-content-between gap-2">
+                                            <span data-i18n="tankFuel">Yakıt (HFO %)</span>
+                                            <b id="dispTankHfo">78%</b>
+                                        </div>
+                                        <div class="meter"><span id="barTankHfo" style="width: 78%"></span></div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="d-flex justify-content-between gap-2">
+                                            <span data-i18n="tankWater">Tatlı Su (FW %)</span>
+                                            <b id="dispTankFw">84%</b>
+                                        </div>
+                                        <div class="meter"><span id="barTankFw" style="width: 84%"></span></div>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span><span data-i18n="tankBallast">Balast Durumu</span> <small class="muted" id="dispTankSigner"></small></span>
+                                            <span class="chip chip-ok" id="dispTankBallast">Normal</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         MODAL 1: Pre-Main Voyage & Ship Setup (Appears before starting or on click)
+         ===================================================================== -->
+    <div class="modal fade" id="voyageModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form onsubmit="saveVoyageSetup(event)">
+                    <div class="modal-header">
+                        <h6 class="modal-title"><i class="bi bi-compass text-info"></i> <span data-i18n="voyageModalTitle">Gemi ve Sefer Kurulumu (Voyage Setup)</span></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small muted mb-3" data-i18n="voyageModalHint">Jurnale başlamadan önce gemi ve sefer bilgilerini seçin veya elle girin.</p>
+
+                        <div class="mb-3">
+                            <label class="form-label" data-i18n="shipNameLabel">Geminin Adı / Ship Name</label>
+                            <input type="text" id="setupShipName" class="form-control" list="shipList" placeholder="M/V ANADOLU YILDIZI" required>
+                            <datalist id="shipList">
+                                <option value="M/V ANADOLU YILDIZI"></option>
+                                <option value="M/V KARADENİZ EKSPRES"></option>
+                                <option value="M/T MARMARA GULF"></option>
+                                <option value="M/V AEGEAN HORIZON"></option>
+                            </datalist>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-sm-6">
+                                <label class="form-label" data-i18n="voyageNoLabel">Sefer No / Voyage No</label>
+                                <input type="text" id="setupVoyageNo" class="form-control" placeholder="VOY-2026-14B" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" data-i18n="dateLabel">Tarih / Date</label>
+                                <input type="date" id="setupVoyageDate" class="form-control" required>
+                            </div>
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <label class="form-label" data-i18n="fromPortLabel">Kalkış Limanı / Ülke (From)</label>
+                                <input type="text" id="setupFromPort" class="form-control" list="worldPortsList" data-i18n-placeholder="portPlaceholder" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" data-i18n="toPortLabel">Varış Limanı / Ülke (To)</label>
+                                <input type="text" id="setupToPort" class="form-control" list="worldPortsList" data-i18n-placeholder="portPlaceholder" required>
+                            </div>
+                        </div>
+
+                        <!-- Searchable Country / Major Port & Capital Port Datalist (Also allows free manual typing) -->
+                        <datalist id="worldPortsList">
+                            <option value="İSTANBUL, Türkiye (TRIST)"></option>
+                            <option value="İZMİR, Türkiye (TRIZM)"></option>
+                            <option value="MERSİN, Türkiye (TRMER)"></option>
+                            <option value="TRABZON, Türkiye (TRTZX)"></option>
+                            <option value="ROTTERDAM, Netherlands (NLRTM)"></option>
+                            <option value="AMSTERDAM, Netherlands (NLAMS)"></option>
+                            <option value="HAMBURG, Germany (DEHAM)"></option>
+                            <option value="ANTWERP, Belgium (BEANR)"></option>
+                            <option value="PIRAEUS / ATHENS, Greece (GRPIR)"></option>
+                            <option value="VALENCIA, Spain (ESVLC)"></option>
+                            <option value="BARCELONA, Spain (ESBCN)"></option>
+                            <option value="GENOA, Italy (ITGOA)"></option>
+                            <option value="MARSEILLE, France (FRMRS)"></option>
+                            <option value="LONDON, United Kingdom (GBLON)"></option>
+                            <option value="ALEXANDRIA, Egypt (EGALY)"></option>
+                            <option value="PORT SAID, Egypt (EGPSD)"></option>
+                            <option value="JEBEL ALI / DUBAI, UAE (AEJEA)"></option>
+                            <option value="ABU DHABI, UAE (AEAUH)"></option>
+                            <option value="DOHA, Qatar (QADOH)"></option>
+                            <option value="JEDDAH, Saudi Arabia (SAJED)"></option>
+                            <option value="SINGAPORE, Singapore (SGSIN)"></option>
+                            <option value="SHANGHAI, China (CNSHA)"></option>
+                            <option value="TOKYO, Japan (JPTYO)"></option>
+                            <option value="NEW YORK, USA (USNYC)"></option>
+                            <option value="HOUSTON, USA (USHOU)"></option>
+                        </datalist>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-accent w-100 py-2">
+                            <i class="bi bi-check2-circle"></i> <span data-i18n="saveVoyageBtn">Seferi Başlat & Kaydet</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL 2: Full Amendment Popup (Edits BOTH Sensor Inputs AND Remarks)
+         ===================================================================== -->
+    <div class="modal fade" id="amendModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title"><i class="bi bi-shield-exclamation text-warning"></i> <span data-i18n="modalTitle">Resmi Jurnal Düzeltmesi (IMO Audit Trail)</span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert-soft mb-3">
+                        <i class="bi bi-info-circle"></i> <span data-i18n="modalLegalNote">Hem seyir verilerini hem de olay metnini düzeltebilirsiniz. Eski veriler silinmez, üzeri çizilerek yeni kayıt altına eklenir.</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="oldTextLabel">Mevcut Kayıt Özeti (Eski Veriler):</label>
+                        <div id="modalOldText" class="old-text"></div>
+                    </div>
+
+                    <!-- Editable Sensor Inputs inside Amendment Modal -->
+                    <div class="panel mb-3">
+                        <div class="row g-2">
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendTime" data-i18n="lblTime">Saat (Time)</label>
+                                <input type="time" id="amendTime" class="form-control" required>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendCourseTrue" data-i18n="lblTrueCourse">Hakiki Rota (True)</label>
+                                <input type="text" id="amendCourseTrue" class="form-control" required>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendCourseGyro" data-i18n="lblGyro">Cayro (Gyro)</label>
+                                <input type="text" id="amendCourseGyro" class="form-control" required>
+                            </div>
+
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendSpeed" data-i18n="lblSpeed">Parakete (Speed)</label>
+                                <input type="text" id="amendSpeed" class="form-control" required>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendRpm" data-i18n="lblRpm">Devir/Dk (RPM)</label>
+                                <input type="number" id="amendRpm" class="form-control" required>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendBaro" data-i18n="lblBaro">Basınç (Barometer)</label>
+                                <input type="text" id="amendBaro" class="form-control" required>
+                            </div>
+
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendWind" data-i18n="lblWind">Rüzgar (Wind Dir/F)</label>
+                                <input type="text" id="amendWind" class="form-control" required>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendSea" data-i18n="lblSea">Deniz Hali (Sea)</label>
+                                <input type="text" id="amendSea" class="form-control" required>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <label class="form-label" for="amendTemp" data-i18n="lblTemp">Sıcaklık (Temp)</label>
+                                <input type="text" id="amendTemp" class="form-control" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="modalNewText" data-i18n="newTextLabel">Düzeltilmiş Olay / Not Metni:</label>
+                        <textarea id="modalNewText" class="form-control" rows="2" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-soft btn-sm" data-bs-dismiss="modal" data-i18n="cancelBtn">İptal</button>
+                    <button type="button" class="btn btn-soft-warn btn-sm" onclick="confirmAmendment()">
+                        <i class="bi bi-pen-fill"></i> <span data-i18n="confirmAmendBtn">Üzerini Çiz ve İmzala</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL 3: Manual Tank Soundings Input (Tank İskandilleri)
+         ===================================================================== -->
+    <div class="modal fade" id="tankModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form onsubmit="saveTankSoundings(event)">
+                    <div class="modal-header">
+                        <h6 class="modal-title"><i class="bi bi-droplet-half text-info"></i> <span data-i18n="tankModalTitle">Tank İskandilleri Girişi</span></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="d-flex justify-content-end mb-2">
+                            <button type="button" class="btn btn-soft-ok btn-xs" onclick="autoFillTanks()">
+                                <i class="bi bi-magic"></i> <span data-i18n="autoFillBtn">Sensörlerden Otomatik Çek</span>
+                            </button>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="inputTankHfo" data-i18n="tankFuel">Yakıt (HFO %)</label>
+                                <input type="number" id="inputTankHfo" class="form-control" min="0" max="100" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="inputTankFw" data-i18n="tankWater">Tatlı Su (FW %)</label>
+                                <input type="number" id="inputTankFw" class="form-control" min="0" max="100" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="inputTankBallast" data-i18n="tankBallast">Balast Durumu</label>
+                                <select id="inputTankBallast" class="form-select" required>
+                                    <option value="normal" data-i18n="ballastNormal">Normal (Dengeli)</option>
+                                    <option value="filling" data-i18n="ballastFilling">Basılıyor (Ballasting)</option>
+                                    <option value="discharging" data-i18n="ballastDischarging">Boşaltılıyor (De-ballasting)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-soft btn-sm" data-bs-dismiss="modal" data-i18n="cancelBtn">İptal</button>
+                        <button type="submit" class="btn btn-accent btn-sm">
+                            <i class="bi bi-check2-circle"></i> <span data-i18n="saveTanksBtn">İskandilleri Kaydet</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS (needed for the popups), then the page logic -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

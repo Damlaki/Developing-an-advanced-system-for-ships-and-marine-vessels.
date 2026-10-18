@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giriş | Akıllı Güverte Jurnali</title>
+
+    <!-- Bootstrap 5 + icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <!-- Our own files -->
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/translations.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/auth.js"></script>
+    <script>redirectIfLoggedIn();</script>
+</head>
+<body>
+
+    <!-- Top bar -->
+    <header class="topbar">
+        <div class="inner">
+            <a class="brand" href="login.html">
+                <span class="brand-icon"><i class="bi bi-compass"></i></span>
+                <span data-i18n="appTitle">Akıllı Güverte Jurnali (Smart e-Logbook)</span>
+            </a>
+            <div id="navTools" class="d-flex align-items-center gap-2"></div>
+        </div>
+    </header>
+
+    <!-- Login card -->
+    <main class="auth-wrap">
+        <div class="card-soft auth-card">
+            <div class="text-center mb-4">
+                <div class="auth-icon"><i class="bi bi-shield-lock"></i></div>
+                <h1 class="h5 fw-bold mb-1" data-i18n="authHeader">Gemi Personeli Giriş Sistemi</h1>
+                <p class="muted small mb-0" data-i18n="authSubHeader">Dijital imza ve yetkilendirme için hesabınıza giriş yapın</p>
+            </div>
+
+            <div id="authAlert" class="auth-error d-none"></div>
+
+            <form onsubmit="handleLogin(event)">
+                <div class="mb-3">
+                    <label class="form-label" for="loginEmail" data-i18n="emailLabel">E-Posta (Email)</label>
+                    <input type="email" id="loginEmail" class="form-control" placeholder="captain@ship.com" required>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="loginPassword" data-i18n="passwordLabel">Şifre (Password)</label>
+                    <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-accent w-100 py-2">
+                    <i class="bi bi-box-arrow-in-right"></i> <span data-i18n="loginSubmitBtn">Sisteme Giriş Yap</span>
+                </button>
+            </form>
+
+            <p class="text-center small muted mt-3 mb-0">
+                <span data-i18n="noAccount">Hesabınız yok mu?</span>
+                <a class="link-accent" href="register.html" data-i18n="registerLink">Kayıt Ol</a>
+            </p>
+
+            <!-- Demo buttons (remove before real use) -->
+            <div class="auth-divider"><span data-i18n="demoFastLogin">Hızlı Sunum Girişi (Demo)</span></div>
+            <div class="d-flex flex-wrap gap-2 justify-content-center">
+                <button type="button" class="btn btn-soft btn-xs" onclick="quickDemoLogin('officer3')">
+                    <i class="bi bi-person"></i> <span data-i18n="demoOfficerBtn">3. Kaptan (Zabit)</span>
+                </button>
+                <button type="button" class="btn btn-soft-warn btn-xs" onclick="quickDemoLogin('master')">
+                    <i class="bi bi-star-fill"></i> <span data-i18n="demoMasterBtn">Gemi Kaptanı (Master)</span>
+                </button>
+                <button type="button" class="btn btn-soft btn-xs" onclick="quickDemoLogin('office')">
+                    <i class="bi bi-building"></i> <span data-i18n="demoOfficeBtn">Merkez Ofis</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+</body>
+</html>
