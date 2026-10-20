@@ -547,10 +547,10 @@ function simulateSync() {
   syncState = 'syncing';
   renderSync();
 
-  setTimeout(() => {
-    pendingSyncCount = 0;
-    syncState = 'synced';
-    persist();
-    renderSync();
-  }, 900);
-}
+    setTimeout(() => {
+      pendingSyncCount = 0;
+      syncState = 'synced';
+      persist();
+      renderSync();
+    }, 900);
+  }

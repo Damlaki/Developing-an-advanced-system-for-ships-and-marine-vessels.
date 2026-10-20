@@ -140,4 +140,6 @@ function renderNavTools() {
 document.addEventListener('DOMContentLoaded', () => {
   renderNavTools();
   setLanguage(getLang());
+
+
 });
