@@ -48,8 +48,8 @@ Icons: Bootstrap Icons
 
 📂 Project Structure
 
-├── index.html            # Redirects to the login system
-├── login.html            # User authentication & RBAC demo
+├── index.html            # Login page: user authentication & RBAC demo
+├── register.html         # New crew account registration
 ├── app.html              # Main logbook dashboard & entry interface
 ├── css/
 │   └── style.css         # Custom styling and night/day mode adjustments
@@ -82,7 +82,7 @@ const SUPABASE_CONFIG = {
 
 📋 Usage Guide
 
-Login: Start at index.html (which redirects to login.html). Choose a demo role (Officer, Master, or Shore Office).
+Login: Start at index.html (the login page). Choose a demo role (Officer, Master, or Shore Office).
 
 Voyage Setup: If you log in as an Officer or Master, configure the Ship Name, Voyage Number, and Ports.
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Accounts and login session (used by login.html, register.html, app.html)
+   Accounts and login session (used by index.html, register.html, app.html)
    Load order:  translations.js  ->  common.js  ->  auth.js
    NOTE: Accounts live in localStorage for now (demo only).
          Later, replace this file's logic with Supabase Auth.
@@ -47,17 +47,17 @@ function startSession(user) {
 
 function logoutUser() {
   try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
-  location.href = 'login.html';
+  location.href = 'index.html';
 }
 
 // Use at the top of app.html: no user -> go to the login page
 function requireLogin() {
   const user = getCurrentUser();
-  if (!user) location.replace('login.html');
+  if (!user) location.replace('index.html');
   return user;
 }
 
-// Use on login.html and register.html: already logged in -> go to the app
+// Use on index.html and register.html: already logged in -> go to the app
 function redirectIfLoggedIn() {
   if (getCurrentUser()) location.replace('app.html');
 }
