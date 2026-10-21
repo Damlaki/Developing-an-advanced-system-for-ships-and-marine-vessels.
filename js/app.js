@@ -542,15 +542,65 @@ function renderSync() {
   counter.className = 'chip ' + (pendingSyncCount > 0 ? 'chip-warn' : 'chip-ok');
 }
 
-function simulateSync() {
+// The vessel_state table holds one row for this ship
+const VESSEL_STATE_ID = 1;
+
+// One log entry -> one row in the deck_logs table
+function toDeckLogRow(log, now) {
+  return {
+    id: log.id,
+    time: log.time,
+    course_true: log.courseTrue,
+    course_gyro: log.courseGyro,
+    speed: log.speed,
+    rpm: log.rpm,
+    baro: log.baro,
+    wind: log.wind,
+    sea: log.sea,
+    temp: log.temp,
+    remarks: log.remarks,
+    signer: log.signer,
+    approved: log.approved,
+    approved_by: log.approvedBy,
+    amendments: log.amendments,
+    updated_at: now
+  };
+}
+
+// Sends all logs + voyage / tanks / night order to Supabase.
+// "Upsert": new rows are inserted, rows with the same id are updated.
+async function syncToSupabase() {
   if (syncState === 'syncing') return;
+  if (!isSupabaseConfigured()) {
+    alert(t('syncFailed'));
+    return;
+  }
+
   syncState = 'syncing';
   renderSync();
 
-    setTimeout(() => {
-      pendingSyncCount = 0;
-      syncState = 'synced';
-      persist();
-      renderSync();
-    }, 900);
+  const now = new Date().toISOString();
+  const upsert = { method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' } };
+
+  try {
+    if (logs.length) {
+      await sbFetch('deck_logs?on_conflict=id', {
+        ...upsert,
+        body: JSON.stringify(logs.map(log => toDeckLogRow(log, now)))
+      });
+    }
+    await sbFetch('vessel_state?on_conflict=id', {
+      ...upsert,
+      body: JSON.stringify({ id: VESSEL_STATE_ID, voyage, tanks, night_order: nightOrder, updated_at: now })
+    });
+
+    pendingSyncCount = 0;
+    syncState = 'synced';
+    persist();
+  } catch (err) {
+    console.error('Supabase sync failed:', err);
+    syncState = 'local';
+    alert(`${t('syncFailed')}\n\n${err.message}`);
   }
+  renderSync();
+}
