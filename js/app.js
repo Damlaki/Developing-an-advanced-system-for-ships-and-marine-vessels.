@@ -156,6 +156,8 @@ function init() {
   const savedPending = lsGet(PENDING_KEY);
   pendingSyncCount = savedPending === null ? logs.length : (parseInt(savedPending, 10) || 0);
 
+  setupInputMasks();
+
   amendModal  = new bootstrap.Modal($('amendModal'));
   voyageModal = new bootstrap.Modal($('voyageModal'));
   tankModal   = new bootstrap.Modal($('tankModal'));
@@ -341,6 +343,7 @@ function autoFillSensors() {
     el.classList.add('auto-filled');
     setTimeout(() => el.classList.remove('auto-filled'), 1200);
   });
+  refreshMasks(ENTRY_MASK_FIELDS);
 }
 
 function insertTemplate(type) {
@@ -378,6 +381,126 @@ function saveLogEntry(event) {
 }
 
 
+/* ---------- 4b) Input Masks (units are added automatically, only valid values pass) ---------- */
+
+const WIND_DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const WIND_PATTERN = /^(N|NE|E|SE|S|SW|W|NW) \/ (\d|1[0-2])$/;
+
+const digitsOnly = maxLen => raw => raw.replace(/\D/g, '').slice(0, maxLen);
+
+// Digits with one optional decimal point (comma is accepted as a point)
+function decimalClean(maxInt, maxDec, allowNegative) {
+  return raw => {
+    const text = raw.replace(/,/g, '.').replace(/[^\d.-]/g, '');
+    const negative = allowNegative && text.startsWith('-');
+    const [intPart, ...rest] = text.replace(/-/g, '').split('.');
+    let out = intPart.slice(0, maxInt);
+    if (rest.length) out = (out || '0') + '.' + rest.join('').slice(0, maxDec);
+    return (negative ? '-' : '') + out;
+  };
+}
+
+// Compass point first, then "/", then wind force 0-12 (numbers only after the "/")
+function cleanWind(raw, deleting) {
+  const text = raw.toUpperCase();
+  let dir = '';
+  let i = 0;
+  for (; i < text.length; i++) {
+    const next = dir + text[i];
+    if (!WIND_DIRS.some(d => d.startsWith(next))) break;
+    dir = next;
+  }
+  if (!dir) return '';
+
+  const rest = text.slice(i);
+  let force = rest.replace(/\D/g, '').slice(0, 2);
+  if (Number(force) > 12) force = force.slice(0, 1);
+
+  const hasSeparator = /[\/\s\d]/.test(rest);
+  return force || (hasSeparator && !deleting) ? `${dir} / ${force}` : dir;
+}
+
+const inRange = (min, max) => core => {
+  const n = Number(core);
+  return core !== '' && !isNaN(n) && n >= min && n <= max;
+};
+
+// clean(): keeps only the allowed characters.  prefix/suffix are added by the mask.
+// check(): true when the finished value is acceptable.
+const MASKS = {
+  course: { suffix: '°', inputmode: 'numeric', clean: digitsOnly(3), check: inRange(0, 359),
+            error: 'Enter a course from 0 to 359' },
+  speed:  { suffix: ' kn', inputmode: 'decimal', clean: decimalClean(2, 1, false), check: inRange(0, 40),
+            error: 'Enter a speed from 0 to 40 knots' },
+  rpm:    { inputmode: 'numeric', clean: digitsOnly(4), check: inRange(0, 9999),
+            error: 'Enter RPM from 0 to 9999' },
+  baro:   { suffix: ' hPa', inputmode: 'numeric', clean: digitsOnly(4), check: inRange(850, 1100),
+            error: 'Enter a pressure from 850 to 1100 hPa' },
+  sea:    { prefix: 'Douglas ', inputmode: 'numeric', clean: digitsOnly(1), check: inRange(0, 9),
+            error: 'Enter a Douglas sea state from 0 to 9' },
+  temp:   { suffix: '°C', inputmode: 'decimal', clean: decimalClean(2, 1, true), check: inRange(-60, 60),
+            error: 'Enter a temperature from -60 to 60 °C' },
+  wind:   { inputmode: 'text', clean: cleanWind, check: core => WIND_PATTERN.test(core),
+            error: 'Use N, NE, E, SE, S, SW, W or NW, then "/" and force 0-12 (e.g. NW / 4)' }
+};
+
+const ENTRY_MASK_FIELDS = {
+  courseTrue: 'course', courseGyro: 'course', shipSpeed: 'speed', engineRpm: 'rpm',
+  barometer: 'baro', windInfo: 'wind', seaState: 'sea', airTemp: 'temp'
+};
+const AMEND_MASK_FIELDS = {
+  amendCourseTrue: 'course', amendCourseGyro: 'course', amendSpeed: 'speed', amendRpm: 'rpm',
+  amendBaro: 'baro', amendWind: 'wind', amendSea: 'sea', amendTemp: 'temp'
+};
+
+function applyMask(el, mask, deleting) {
+  let core = mask.clean(el.value, deleting);
+  // Backspace on the automatic unit (e.g. the "°C") removes the last digit instead
+  if (deleting && core === el.dataset.core) core = core.slice(0, -1);
+  el.dataset.core = core;
+  const prefix = core ? (mask.prefix || '') : '';
+  const suffix = core ? (mask.suffix || '') : '';
+  el.value = prefix + core + suffix;
+
+  // Keep the cursor before the automatic unit so typing continues naturally
+  if (document.activeElement === el) {
+    const caret = prefix.length + core.length;
+    el.setSelectionRange(caret, caret);
+  }
+  el.setCustomValidity(!core || mask.check(core) ? '' : mask.error);
+}
+
+// Re-formats fields that were filled by code (auto-fetch, amendment modal)
+function refreshMasks(fields) {
+  Object.entries(fields).forEach(([id, name]) => applyMask($(id), MASKS[name], false));
+}
+
+function setupInputMasks() {
+  [ENTRY_MASK_FIELDS, AMEND_MASK_FIELDS].forEach(fields => {
+    Object.entries(fields).forEach(([id, name]) => {
+      const el = $(id);
+      const mask = MASKS[name];
+      if (name === 'rpm') el.type = 'text'; // a number input accepts "1e5" and "-"
+      el.setAttribute('inputmode', mask.inputmode);
+      el.setAttribute('autocomplete', 'off');
+      if (name === 'wind') el.setAttribute('autocapitalize', 'characters');
+
+      el.addEventListener('input', e => applyMask(el, mask, (e.inputType || '').startsWith('delete')));
+      // Drop a dangling decimal point such as "15.°C" when leaving the field
+      el.addEventListener('blur', () => {
+        el.value = el.value.replace(/\.(?=\D*$)/, '');
+        applyMask(el, mask, false);
+      });
+    });
+  });
+}
+
+// The amendment modal is not a <form>, so check its fields by hand
+function amendFieldsValid() {
+  return Object.keys(AMEND_MASK_FIELDS).every(id => $(id).reportValidity());
+}
+
+
 /* ---------- 5) Full Row Amendments (Inputs + Narrative) ---------- */
 
 function openAmendModal(id) {
@@ -401,6 +524,7 @@ function openAmendModal(id) {
   $('amendSea').value        = latest.sea;
   $('amendTemp').value       = latest.temp;
   $('modalNewText').value    = latest.remarks;
+  refreshMasks(AMEND_MASK_FIELDS);
 
   amendModal.show();
 }
@@ -408,6 +532,7 @@ function openAmendModal(id) {
 function confirmAmendment() {
   const log = logs.find(l => l.id === amendLogId);
   if (!log || log.approved) return;
+  if (!amendFieldsValid()) return;
 
   const prev = getLatestLogState(log);
   const newValues = {
