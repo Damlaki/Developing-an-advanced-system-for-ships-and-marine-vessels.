@@ -73,8 +73,10 @@ function toggleTheme(event) {
   };
 
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm) { apply(); return; }
+
   // The new theme grows like a circle out of the button that was clicked
-  if (document.startViewTransition && !calm) {
+  if (document.startViewTransition) {
     const box = event && event.currentTarget ? event.currentTarget.getBoundingClientRect() : null;
     const x = box ? box.left + box.width / 2 : window.innerWidth - 40;
     const y = box ? box.top + box.height / 2 : 30;
@@ -89,7 +91,7 @@ function toggleTheme(event) {
     return;
   }
 
-  // Older browsers, or Windows animation effects switched off: a soft color fade only
+  // Older browsers: just fade the colors
   html.classList.add('theme-fade');
   apply();
   setTimeout(() => html.classList.remove('theme-fade'), 500);
