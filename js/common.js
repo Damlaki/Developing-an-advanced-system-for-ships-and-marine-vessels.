@@ -63,12 +63,38 @@ function lsSet(key, value) {
 // Runs right away (this file is loaded in <head>) so the page does not flash
 document.documentElement.setAttribute('data-bs-theme', lsGet(THEME_KEY) === 'light' ? 'light' : 'dark');
 
-function toggleTheme() {
+function toggleTheme(event) {
   const html = document.documentElement;
   const next = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
-  html.setAttribute('data-bs-theme', next);
-  lsSet(THEME_KEY, next);
-  updateThemeIcon();
+  const apply = () => {
+    html.setAttribute('data-bs-theme', next);
+    lsSet(THEME_KEY, next);
+    updateThemeIcon();
+  };
+
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm) { apply(); return; }
+
+  // The new theme grows like a circle out of the button that was clicked
+  if (document.startViewTransition) {
+    const box = event && event.currentTarget ? event.currentTarget.getBoundingClientRect() : null;
+    const x = box ? box.left + box.width / 2 : window.innerWidth - 40;
+    const y = box ? box.top + box.height / 2 : 30;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+    document.startViewTransition(apply).ready.then(() => {
+      html.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' }
+      );
+    }).catch(() => {});
+    return;
+  }
+
+  // Older browsers: just fade the colors
+  html.classList.add('theme-fade');
+  apply();
+  setTimeout(() => html.classList.remove('theme-fade'), 500);
 }
 
 function updateThemeIcon() {
@@ -76,6 +102,11 @@ function updateThemeIcon() {
   if (!icon) return;
   const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
   icon.className = isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+  if (icon.dataset.ready) {
+    void icon.offsetWidth; // restart the spin animation on every switch
+    icon.classList.add('theme-spin');
+  }
+  icon.dataset.ready = '1';
 }
 
 
@@ -127,7 +158,7 @@ function renderNavTools() {
   const box = document.getElementById('navTools');
   if (!box) return;
   box.innerHTML = `
-    <button type="button" class="btn btn-soft btn-sm" onclick="toggleTheme()" title="Night / Day">
+    <button type="button" class="btn btn-soft btn-sm" onclick="toggleTheme(event)" title="Night / Day">
       <i id="themeIcon"></i>
     </button>
     <div class="seg">

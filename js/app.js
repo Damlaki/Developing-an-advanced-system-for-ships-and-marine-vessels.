@@ -301,6 +301,21 @@ function renderTable() {
         </td>
       </tr>`;
   }).join('');
+
+  renderLastEntry();
+}
+
+// Shows the newest entry above the notes box so the next one can start from it
+function renderLastEntry() {
+  const bar = $('lastEntryBar');
+  if (!bar) return;
+  if (!logs.length) {
+    bar.classList.add('d-none');
+    return;
+  }
+  const s = getLatestLogState(logs[logs.length - 1]);
+  $('lastEntryText').textContent = `${s.time} · ${s.courseTrue}/${s.courseGyro} · ${s.speed} · ${s.rpm} RPM · ${s.wind} · ${s.sea} · ${s.baro} · ${s.temp}`;
+  bar.classList.remove('d-none');
 }
 
 
@@ -346,6 +361,30 @@ function autoFillSensors() {
   refreshMasks(ENTRY_MASK_FIELDS);
 }
 
+// The log is hourly, so start the form at the current hour
+function setEntryTime() {
+  $('logTime').value = `${String(new Date().getHours()).padStart(2, '0')}:00`;
+}
+
+// Fills the form with the newest entry's sensor values (time stays current)
+function copyLastValues() {
+  if (currentUser.role === 'office' || !logs.length) return;
+  const last = getLatestLogState(logs[logs.length - 1]);
+  const values = {
+    courseTrue: last.courseTrue, courseGyro: last.courseGyro, shipSpeed: last.speed,
+    engineRpm: last.rpm, barometer: last.baro, windInfo: last.wind,
+    seaState: last.sea, airTemp: last.temp
+  };
+  Object.entries(values).forEach(([id, value]) => {
+    const el = $(id);
+    el.value = value;
+    el.classList.add('auto-filled');
+    setTimeout(() => el.classList.remove('auto-filled'), 1200);
+  });
+  refreshMasks(ENTRY_MASK_FIELDS);
+  $('remarks').focus();
+}
+
 function insertTemplate(type) {
   $('remarks').value = t('tplText_' + type);
 }
@@ -378,6 +417,8 @@ function saveLogEntry(event) {
   markDirty();
   renderTable();
   $('logForm').reset();
+  setEntryTime();
+  $('courseTrue').focus();
 }
 
 
@@ -428,19 +469,20 @@ const inRange = (min, max) => core => {
 // clean(): keeps only the allowed characters.  prefix/suffix are added by the mask.
 // check(): true when the finished value is acceptable.
 const MASKS = {
-  course: { suffix: '°', inputmode: 'numeric', clean: digitsOnly(3), check: inRange(0, 359),
+  course: { suffix: '°', inputmode: 'numeric', clean: digitsOnly(3), check: inRange(0, 359), complete: c => c.length === 3,
             error: 'Enter a course from 0 to 359' },
-  speed:  { suffix: ' kn', inputmode: 'decimal', clean: decimalClean(2, 1, false), check: inRange(0, 40),
+  speed:  { suffix: ' kn', inputmode: 'decimal', clean: decimalClean(2, 1, false), check: inRange(0, 40), complete: c => /\.\d$/.test(c),
             error: 'Enter a speed from 0 to 40 knots' },
-  rpm:    { inputmode: 'numeric', clean: digitsOnly(4), check: inRange(0, 9999),
+  rpm:    { inputmode: 'numeric', clean: digitsOnly(4), check: inRange(0, 9999), complete: c => c.length === 4,
             error: 'Enter RPM from 0 to 9999' },
-  baro:   { suffix: ' hPa', inputmode: 'numeric', clean: digitsOnly(4), check: inRange(850, 1100),
+  baro:   { suffix: ' hPa', inputmode: 'numeric', clean: digitsOnly(4), check: inRange(850, 1100), complete: c => c.length === 4,
             error: 'Enter a pressure from 850 to 1100 hPa' },
-  sea:    { prefix: 'Douglas ', inputmode: 'numeric', clean: digitsOnly(1), check: inRange(0, 9),
+  sea:    { prefix: 'Douglas ', inputmode: 'numeric', clean: digitsOnly(1), check: inRange(0, 9), complete: c => c.length === 1,
             error: 'Enter a Douglas sea state from 0 to 9' },
-  temp:   { suffix: '°C', inputmode: 'decimal', clean: decimalClean(2, 1, true), check: inRange(-60, 60),
+  temp:   { suffix: '°C', inputmode: 'decimal', clean: decimalClean(2, 1, true), check: inRange(-60, 60), complete: c => /\.\d$/.test(c),
             error: 'Enter a temperature from -60 to 60 °C' },
   wind:   { inputmode: 'text', clean: cleanWind, check: core => WIND_PATTERN.test(core),
+            complete: c => / \/ (1\d|[2-9])$/.test(c),
             error: 'Use N, NE, E, SE, S, SW, W or NW, then "/" and force 0-12 (e.g. NW / 4)' }
 };
 
@@ -468,11 +510,31 @@ function applyMask(el, mask, deleting) {
     el.setSelectionRange(caret, caret);
   }
   el.setCustomValidity(!core || mask.check(core) ? '' : mask.error);
+  return core;
 }
 
 // Re-formats fields that were filled by code (auto-fetch, amendment modal)
 function refreshMasks(fields) {
   Object.entries(fields).forEach(([id, name]) => applyMask($(id), MASKS[name], false));
+}
+
+// Moves the cursor to the next field of the same form / modal
+function focusNext(el) {
+  const box = el.closest('form') || el.closest('.modal-body');
+  if (!box) return;
+  const fields = [...box.querySelectorAll('input, textarea')].filter(f => f.offsetParent !== null && !f.disabled);
+  const next = fields[fields.indexOf(el) + 1];
+  if (next) {
+    next.focus();
+    if (next.select && next.tagName === 'INPUT') next.select();
+  }
+}
+
+// Enter jumps to the next field instead of submitting a half-filled form
+function onEnterGoNext(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  focusNext(e.target);
 }
 
 function setupInputMasks() {
@@ -485,7 +547,12 @@ function setupInputMasks() {
       el.setAttribute('autocomplete', 'off');
       if (name === 'wind') el.setAttribute('autocapitalize', 'characters');
 
-      el.addEventListener('input', e => applyMask(el, mask, (e.inputType || '').startsWith('delete')));
+      el.addEventListener('input', e => {
+        const deleting = (e.inputType || '').startsWith('delete');
+        const core = applyMask(el, mask, deleting);
+        if (!deleting && mask.complete && mask.complete(core) && el.validity.valid) focusNext(el);
+      });
+      el.addEventListener('keydown', onEnterGoNext);
       // Drop a dangling decimal point such as "15.°C" when leaving the field
       el.addEventListener('blur', () => {
         el.value = el.value.replace(/\.(?=\D*$)/, '');
@@ -493,6 +560,9 @@ function setupInputMasks() {
       });
     });
   });
+
+  ['logTime', 'amendTime'].forEach(id => $(id).addEventListener('keydown', onEnterGoNext));
+  setEntryTime();
 }
 
 // The amendment modal is not a <form>, so check its fields by hand

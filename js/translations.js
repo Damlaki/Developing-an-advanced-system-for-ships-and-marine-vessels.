@@ -112,6 +112,10 @@ const translations = {
     tankFuel: "Yakıt (HFO %)",
     tankWater: "Tatlı Su (FW %)",
     tankBallast: "Balast Durumu",
+
+    // Entry shortcuts
+    lastEntryLabel: "Son kayıt",
+    copyLastBtn: "Son Değerleri Kopyala",
     ballastNormal: "Normal (Dengeli)",
     ballastFilling: "Basılıyor (Ballasting)",
     ballastDischarging: "Boşaltılıyor (De-ballasting)",
@@ -234,6 +238,10 @@ const translations = {
     tankFuel: "Fuel (HFO %)",
     tankWater: "Fresh Water (FW %)",
     tankBallast: "Ballast Status",
+
+    // Entry shortcuts
+    lastEntryLabel: "Last entry",
+    copyLastBtn: "Copy Last Values",
     ballastNormal: "Normal (Stable)",
     ballastFilling: "Ballasting (Filling)",
     ballastDischarging: "De-ballasting (Discharging)",

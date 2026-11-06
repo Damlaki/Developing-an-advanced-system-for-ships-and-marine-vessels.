@@ -162,6 +162,14 @@
                             </div>
                         </div>
 
+                        <!-- Last entry as a reference + copy shortcut -->
+                        <div id="lastEntryBar" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-none">
+                            <small class="muted"><span data-i18n="lastEntryLabel">Son kayıt</span>: <span id="lastEntryText"></span></small>
+                            <button type="button" class="btn btn-soft btn-xs" onclick="copyLastValues()">
+                                <i class="bi bi-copy"></i> <span data-i18n="copyLastBtn">Son Değerleri Kopyala</span>
+                            </button>
+                        </div>
+
                         <!-- Notes -->
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                             <span class="panel-title" data-i18n="narrativeSectionTitle">Olaylar ve Jurnal Notları:</span>

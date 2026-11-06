@@ -11,52 +11,52 @@
    ------------------------------------------------------------------------- */
 :root,
 [data-bs-theme="light"] {
-  --bg: #f3f6fb;
-  --glow-1: rgba(96, 165, 218, .20);
-  --glow-2: rgba(130, 205, 180, .16);
+  --bg: #eef9fc;
+  --glow-1: rgba(0, 190, 225, .24);
+  --glow-2: rgba(255, 190, 80, .26);
   --surface: #ffffff;
-  --surface-2: #f5f7fb;
-  --nav: rgba(255, 255, 255, .82);
-  --border: #e4e9f1;
-  --text: #2a3448;
-  --muted: #7a869b;
+  --surface-2: #f0f9fc;
+  --nav: rgba(255, 255, 255, .86);
+  --border: #d5ebf2;
+  --text: #1c3347;
+  --muted: #62809a;
 
-  --accent: #3d8fc6;
+  --accent: #0a87ad;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(61, 143, 198, .12);
-  --ok: #2c9a6e;
-  --ok-soft: rgba(44, 154, 110, .12);
-  --warn: #b97a1f;
-  --warn-soft: rgba(217, 150, 50, .15);
-  --danger: #c95353;
-  --danger-soft: rgba(201, 83, 83, .11);
+  --accent-soft: rgba(10, 135, 173, .13);
+  --ok: #17a56b;
+  --ok-soft: rgba(23, 165, 107, .13);
+  --warn: #c97800;
+  --warn-soft: rgba(255, 170, 40, .20);
+  --danger: #e0494a;
+  --danger-soft: rgba(224, 73, 74, .12);
 
-  --shadow: 0 8px 28px rgba(35, 52, 85, .07);
+  --shadow: 0 8px 28px rgba(10, 100, 140, .10);
   --radius: 16px;
 }
 
 [data-bs-theme="dark"] {
-  --bg: #0f1624;
-  --glow-1: rgba(80, 140, 200, .16);
-  --glow-2: rgba(70, 170, 140, .10);
-  --surface: #172033;
-  --surface-2: #1c2740;
-  --nav: rgba(21, 30, 48, .80);
-  --border: rgba(255, 255, 255, .08);
-  --text: #e5e9f1;
-  --muted: #8d99b0;
+  --bg: #0a1b2c;
+  --glow-1: rgba(0, 190, 225, .16);
+  --glow-2: rgba(255, 170, 70, .09);
+  --surface: #11293e;
+  --surface-2: #173249;
+  --nav: rgba(14, 33, 52, .84);
+  --border: rgba(160, 225, 245, .12);
+  --text: #e8f3f8;
+  --muted: #8fb0c4;
 
-  --accent: #7ec3ea;
-  --accent-ink: #0e1a2b;
-  --accent-soft: rgba(126, 195, 234, .14);
-  --ok: #6fd1a3;
-  --ok-soft: rgba(111, 209, 163, .13);
-  --warn: #e8b86a;
-  --warn-soft: rgba(232, 184, 106, .13);
-  --danger: #ef8a8a;
-  --danger-soft: rgba(239, 138, 138, .13);
+  --accent: #3cc8ea;
+  --accent-ink: #062033;
+  --accent-soft: rgba(60, 200, 234, .16);
+  --ok: #5fe0a5;
+  --ok-soft: rgba(95, 224, 165, .14);
+  --warn: #ffc266;
+  --warn-soft: rgba(255, 194, 102, .14);
+  --danger: #ff8d85;
+  --danger-soft: rgba(255, 141, 133, .14);
 
-  --shadow: 0 10px 30px rgba(0, 0, 0, .30);
+  --shadow: 0 10px 30px rgba(0, 0, 0, .32);
 }
 
 
@@ -538,4 +538,88 @@ textarea.form-control { resize: vertical; }
 @media (max-width: 575px) {
   .info-item.wide { grid-column: auto; }
   .user-box { border-left: 0; padding-left: 0; }
+}
+
+
+/* 10) Extra color + theme animation ----------------------------------------
+   Everything added in this block can be deleted to go back to the plain look.
+   ------------------------------------------------------------------------- */
+:root,
+[data-bs-theme="light"] {
+  --sun: #e89200;
+  --coral: #f2635a;
+}
+[data-bs-theme="dark"] {
+  --sun: #ffc266;
+  --coral: #ff8d85;
+}
+
+/* Colored stripe under the top bar */
+.topbar::after {
+  content: "";
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--ok), var(--sun), var(--coral));
+}
+
+.brand-icon {
+  background: linear-gradient(135deg, var(--accent), var(--ok));
+  color: var(--accent-ink);
+}
+
+/* Every card gets its own color (stripe on top + matching title icon) */
+.card-soft {
+  --card-accent: var(--accent);
+  border-top: 3px solid var(--card-accent);
+}
+#entryColumn .card-soft { --card-accent: var(--ok); }
+#tableColumn .card-soft { --card-accent: var(--sun); }
+.section-title i { color: var(--card-accent, var(--accent)); }
+
+/* Table: tinted header and soft zebra rows */
+.log-table th {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.log-table th:first-child { border-top-left-radius: 10px; }
+.log-table th:last-child  { border-top-right-radius: 10px; }
+.log-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.log-table tbody tr:hover td { background: var(--accent-soft); }
+
+/* Main button: sea-to-green gradient with a small lift on hover */
+.btn.btn-accent {
+  background-image: linear-gradient(135deg, var(--accent), var(--ok));
+  transition: transform .15s ease, filter .15s ease, box-shadow .15s ease;
+}
+.btn.btn-accent:hover { transform: translateY(-1px); box-shadow: 0 6px 16px var(--accent-soft); }
+
+/* Cards float in when the page opens */
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.card-soft { animation: card-rise .5s ease both; }
+#tableColumn .card-soft { animation-delay: .08s; }
+
+/* Night / Day switch: the sun / moon icon spins in */
+@keyframes theme-icon-spin {
+  from { transform: rotate(-120deg) scale(.3); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.theme-spin { display: inline-block; animation: theme-icon-spin .55s cubic-bezier(.2, .8, .3, 1.2) both; }
+
+/* Night / Day switch: the new theme grows out of the button (View Transitions) */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Fallback for browsers without View Transitions: colors fade softly */
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition: background-color .45s ease, color .45s ease, border-color .45s ease, box-shadow .45s ease, fill .45s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-soft, .theme-spin { animation: none; }
+  .btn.btn-accent:hover { transform: none; }
 }
