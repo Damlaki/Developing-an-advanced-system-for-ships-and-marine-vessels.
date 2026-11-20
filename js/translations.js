@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Translations (Turkish / English)
-   To change any text in the app, change it here.
-   In the HTML, an element uses a key like this:  data-i18n="appTitle"
-   ========================================================================== */
+  Translations (Turkish / English)
+  To change any text in the app, change it here.
+  In the HTML, an element uses a key like this:  data-i18n="appTitle"
+  ========================================================================== */
 const translations = {
   tr: {
     // Top bar
